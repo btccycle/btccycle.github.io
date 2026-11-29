@@ -32,6 +32,18 @@ Outputs: `drafts-YYYY-MM-DD.md` / `.json` (daily post, insight post and a 5-part
 
 Requires Node 18+ and Playwright with Chrome or Chromium.
 
+## Rotating X drafts (liquidity watch)
+
+```bash
+node scripts/add-closes.mjs --data data.json
+node scripts/draft-posts.mjs --data data.json --out out --site https://btccycle.github.io/ --og
+node scripts/rotate-posts.mjs --data data.json --macro macro.json --out out --site https://btccycle.github.io/
+```
+
+One topic per weekday (America/New_York): Mon BTC vs gold · Tue funding stress (SOFR−IORB, RRP) · Wed liquidity calendar · Thu cycle position · Fri net liquidity (Fed assets + RRP − TGA) · Sat checklist thread · Sun rest. A move of more than ±5% in 24h adds an alert post. Each posting day also gets a "view" post tying the data to the thesis *BTC price = size of surplus liquidity*, with a 4–8 week liquidity outlook voted from TGA, SOFR−IORB, reserves, Fed assets and M2 (rules in the script header and in each drafts file).
+
+`macro.json` (not committed) holds FRED / NY Fed series as published (`WALCL`, `WTREGEN`, `WRESBAL` in $M; `RRPONTSYD`, `M2SL` in $B; `SOFR`, `IORB` in %), PAX Gold prices and optional `events`. Outputs: `out/post-YYYY-MM-DD.md` / `.json` (with a data-check table) and `out/post-card-ko.png` / `post-card-en.png`.
+
 ## Method
 
 See **Methodology & formulas** at the bottom of the page. In short: daily closes are normalized as log multiples from a cycle anchor; similarity combines return correlation, level correlation, amplitude-scaled shape error and DTW; the forecast aligns the closest cycle by its time gap τ and scales its remaining path by a factor k (β, diminishing-returns trend, or the last cycle's multiple).
