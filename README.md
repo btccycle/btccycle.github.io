@@ -40,7 +40,7 @@ node scripts/draft-posts.mjs --data data.json --out out --site https://btccycle.
 node scripts/rotate-posts.mjs --data data.json --macro macro.json --out out --site https://btccycle.github.io/
 ```
 
-One topic per weekday (America/New_York): Mon BTC vs gold · Tue funding stress (SOFR−IORB, RRP) · Wed liquidity calendar · Thu cycle position · Fri net liquidity (Fed assets + RRP − TGA) · Sat checklist thread · Sun rest. A move of more than ±5% in 24h adds an alert post. Each posting day also gets a "view" post tying the data to the thesis *BTC price = size of surplus liquidity*, with a 4–8 week liquidity outlook voted from TGA, SOFR−IORB, reserves, Fed assets and M2 (rules in the script header and in each drafts file).
+One topic per weekday (America/New_York): Mon BTC vs gold · Tue funding stress (SOFR−IORB, RRP) · Wed liquidity calendar · Thu cycle position · Fri net liquidity (Fed assets + RRP − TGA) · Sat weekly long-form X Article (`out/article-YYYY-MM-DD.md`) · Sun rest. A move of more than ±5% in 24h adds an alert post. Each posting day also gets a long-form narrative "view" post (written for an X Premium account, no 280-character limit) tying the data to the thesis *BTC price = size of surplus liquidity*, with a 4–8 week liquidity outlook voted from TGA, SOFR−IORB, reserves, Fed assets and M2 (rules in the script header and in each drafts file).
 
 `macro.json` (not committed) holds FRED / NY Fed series as published (`WALCL`, `WTREGEN`, `WRESBAL` in $M; `RRPONTSYD`, `M2SL` in $B; `SOFR`, `IORB` in %), PAX Gold prices and optional `events`. Outputs: `out/post-YYYY-MM-DD.md` / `.json` (with a data-check table) and `out/post-card-ko.png` / `post-card-en.png`.
 
