@@ -104,69 +104,87 @@ const outEn=outlook?`4–8 wk liquidity outlook: ${OUT_EN[outlook]} (${score>0?'
 const flipKo=[...(sig.find(s=>s.key==='sofr'&&s.v<1)?['SOFR가 IORB 아래로 복귀']:[]),...(sig.find(s=>s.key==='tga'&&s.v<1)?['TGA 감소(재정 지출)']:[]),...(sig.find(s=>s.key==='res'&&s.v<1)?['지준금 회복']:[]),...(sig.find(s=>s.key==='fed'&&s.v<1)?['연준 자산 증가']:[])].slice(0,2);
 const flipEn=[...(sig.find(s=>s.key==='sofr'&&s.v<1)?['SOFR < IORB']:[]),...(sig.find(s=>s.key==='tga'&&s.v<1)?['TGA drawdown']:[]),...(sig.find(s=>s.key==='res'&&s.v<1)?['reserves rebuild']:[]),...(sig.find(s=>s.key==='fed'&&s.v<1)?['Fed assets grow']:[])].slice(0,2);
 
-/* ---------- posts ---------- */
+/* ---------- posts ----------
+   Readability rules: line 1 = the conclusion in plain words; jargon gets a plain name first;
+   at most ~3 numbers per block; blank lines between blocks; disclaimer + 1 hashtag at the end. */
 const P={ko:[],en:[]}, add=(L,type,x)=>P[L].push(typeof x==='string'?{type,text:x}:{type,parts:x});
-const nlKo=nl?`순유동성(연준자산+역레포−TGA) ${bKo(nl.nl)}`:'순유동성 n/a';
-const btcLineKo=price?`BTC ${usd(price)}${btcW1?` (7일 ${pc(ret(btcW1,price))})`:''}`:'';
-const btcLineEn=price?`BTC ${usd(price)}${btcW1?` (7d ${pc(ret(btcW1,price))})`:''}`:'';
+const pp=v=>v==null?'n/a':`${v>0?'+':v<0?'−':'±'}${(Math.abs(v)/100).toFixed(2)}%p`;          // bp → %p
+const ppEn=v=>v==null?'n/a':`${v>0?'+':v<0?'−':'±'}${(Math.abs(v)/100).toFixed(2)} pts`;
+const tailKo=(tags='#비트코인')=>`\n\n${tags} ${NA_KO}${link('ko')}`, tailEn=(tags='#Bitcoin')=>`\n\n${tags} · ${NA_EN}${link('en')}`;
+const btcKo=price?`BTC ${usd(price)}${btcW1?` (이번 주 ${pc(ret(btcW1,price))})`:''}`:'';
+const btcEn=price?`BTC ${usd(price)}${btcW1?` (${pc(ret(btcW1,price))} this week)`:''}`:'';
+const spHeadKo={calm:'단기자금 시장, 안정적',tight:'단기자금 시장, 아직 약한 긴장',stress:'단기자금 시장, 긴장 고조'};
+const spHeadEn={calm:'Funding markets: calm',tight:'Funding markets: still a bit tight',stress:'Funding markets: under stress'};
+const sizeKo=v=>Math.abs(v)<10?'소폭 ':Math.abs(v)>=100?'크게 ':'';
 
 function build(t){
   if(t==='gold'){
     const g1=ret(gold.w1Start,gold.price), gy=ret(gold.ytdStart,gold.price), b1=ret(btcW1,price), by=ret(btcYtd,price);
     const ratio=price&&gold.price?price/gold.price:null, ratio0=btcYtd&&gold.ytdStart?btcYtd/gold.ytdStart:null;
-    add('ko','main',`#비트코인 vs 금 (${md_(today)})\n\n1주: BTC ${pc(b1)} · 금 ${pc(g1)}\n연초 이후: BTC ${pc(by)} · 금 ${pc(gy)}\nBTC/금 비율 ${ratio?ratio.toFixed(1):'n/a'} (연초 ${ratio0?ratio0.toFixed(1):'n/a'})\n\n금은 실질금리, BTC는 유동성에 반응하는 자산.\n${nl&&nl4?`순유동성 4주 변화 ${dKo(nl.nl-nl4.nl)}`:''}\n${NA_KO} · 금=PAXG 기준${link('ko')}`);
-    add('en','main',`#Bitcoin vs Gold (${md_(today)})\n\n1W: BTC ${pc(b1)} · Gold ${pc(g1)}\nYTD: BTC ${pc(by)} · Gold ${pc(gy)}\nBTC/gold ratio ${ratio?ratio.toFixed(1):'n/a'} (Jan 1: ${ratio0?ratio0.toFixed(1):'n/a'})\n\nGold trades real rates; BTC trades liquidity.\n${nl&&nl4?`Net liquidity, 4 wks: ${dEn(nl.nl-nl4.nl)}`:''}\n${NA_EN} · gold = PAXG${link('en')}`);
-    return {kicker:['BTC vs 금','BTC vs GOLD'], big:[ratio?ratio.toFixed(1):'n/a', ratio?ratio.toFixed(1):'n/a'], sub:['BTC/금 비율 (1 BTC = 금 n온스)','BTC/gold ratio (oz of gold per BTC)'],
-      rows:[[['BTC 1주','BTC 1W'],pc(b1)],[['금 1주','Gold 1W'],pc(g1)],[['BTC 연초 이후','BTC YTD'],pc(by)],[['금 연초 이후','Gold YTD'],pc(gy)]]};
+    const lead=by!=null&&gy!=null?(by>gy?'올해는 비트코인이 금보다 앞서는 중':'올해는 금이 비트코인보다 앞서는 중'):'비트코인 vs 금';
+    add('ko','main',`${lead}\n\n올해: 비트코인 ${pc(by)} · 금 ${pc(gy)}\n이번 주: 비트코인 ${pc(b1)} · 금 ${pc(g1)}\n\n1 BTC = 금 ${ratio?ratio.toFixed(1):'n/a'}온스 (연초 ${ratio0?ratio0.toFixed(1):'n/a'}온스)\n\n금은 화폐에 대한 신뢰에,\n비트코인은 시장에 남는 돈에 반응합니다.${tailKo('#비트코인 #금')}\n(금 = PAXG 기준)`);
+    add('en','main',`${by!=null&&gy!=null?(by>gy?'Bitcoin is beating gold this year':'Gold is beating Bitcoin this year'):'Bitcoin vs gold'}\n\nYTD: BTC ${pc(by)} · gold ${pc(gy)}\nThis week: BTC ${pc(b1)} · gold ${pc(g1)}\n\n1 BTC = ${ratio?ratio.toFixed(1):'n/a'} oz of gold (Jan 1: ${ratio0?ratio0.toFixed(1):'n/a'})\n\nGold tracks trust in money.\nBitcoin tracks spare liquidity.${tailEn('#Bitcoin #Gold')}\n(gold = PAXG)`);
+    return {kicker:['비트코인 vs 금','BTC vs GOLD'], big:[ratio?ratio.toFixed(1)+'온스':'n/a', ratio?ratio.toFixed(1)+' oz':'n/a'], sub:['1 BTC로 살 수 있는 금','gold per 1 BTC'],
+      rows:[[['비트코인 올해','BTC YTD'],pc(by)],[['금 올해','Gold YTD'],pc(gy)],[['비트코인 이번 주','BTC this week'],pc(b1)],[['금 이번 주','Gold this week'],pc(g1)]]};
   }
   if(t==='stress'){
     const st=spState(sp?.bp);
-    add('ko','main',`#자금시장 스트레스 체크 (${md_(sp?.d)} 기준)\n\nSOFR ${sp?.sofr.toFixed(2)}% vs IORB ${sp?.iorb.toFixed(2)}% → ${bp(sp?.bp)}\n5일 평균 ${bp(sp5avg)} · 4주 전 ${bp(sp20?.bp)}\n역레포 ${rrp?bKo(rrp[1]):'n/a'}${rrp&&rrp[1]<50?' (완충 사실상 소진)':''}\n\n상태: ${spKo[st]||'n/a'}\nSOFR가 IORB 위에 머물면 레버리지 비용↑ → 위험자산 부담\n${btcLineKo}\n${NA_KO}${link('ko')}`);
-    add('en','main',`#FundingStress check (as of ${md_(sp?.d)})\n\nSOFR ${sp?.sofr.toFixed(2)}% vs IORB ${sp?.iorb.toFixed(2)}% → ${bp(sp?.bp)}\n5-day avg ${bp(sp5avg)} · 4 wks ago ${bp(sp20?.bp)}\nRRP ${rrp?bEn(rrp[1]):'n/a'}${rrp&&rrp[1]<50?' (buffer basically gone)':''}\n\nState: ${spEn[st]||'n/a'}\nSOFR > IORB = pricier leverage, risk assets feel it\n${btcLineEn}\n${NA_EN}${link('en')}`);
-    return {kicker:['자금시장 스트레스','FUNDING STRESS'], big:[bp(sp?.bp),bp(sp?.bp)], sub:['SOFR − IORB','SOFR − IORB'],
-      rows:[[['SOFR','SOFR'],sp?sp.sofr.toFixed(2)+'%':'n/a'],[['IORB','IORB'],sp?sp.iorb.toFixed(2)+'%':'n/a'],[['5일 평균','5-day avg'],bp(sp5avg)],[['역레포','RRP'],rrp?bKo(rrp[1]):'n/a',rrp?bEn(rrp[1]):'n/a']],
-      chart:{pts:spreads.slice(-30).map(x=>[x.d,x.bp]), zero:true, label:['SOFR−IORB (bp)','SOFR−IORB (bp)']}};
+    add('ko','main',`${spHeadKo[st]||'단기자금 시장 점검'}\n\n단기자금 금리(SOFR) ${sp?.sofr.toFixed(2)}%\n연준 기준선(IORB) ${sp?.iorb.toFixed(2)}%\n→ 기준선보다 ${pp(sp?.bp)}\n\n이 차이가 클수록 돈 빌리는 비용이 올라\n비트코인 같은 위험자산에 부담이 됩니다.\n\n5일 평균 ${pp(sp5avg)}${rrpDry?' · 완충 자금 거의 0':''}${tailKo()}`);
+    add('en','main',`${spHeadEn[st]||'Funding market check'}\n\nOvernight funding rate (SOFR) ${sp?.sofr.toFixed(2)}%\nFed's reference rate (IORB) ${sp?.iorb.toFixed(2)}%\n→ ${ppEn(sp?.bp)} above\n\nA wider gap means pricier leverage,\nand Bitcoin feels it.\n\n5-day avg ${ppEn(sp5avg)}${rrpDry?' · RRP cushion ~0':''}${tailEn()}`);
+    return {kicker:['단기자금 시장','FUNDING MARKETS'], big:[pp(sp?.bp),ppEn(sp?.bp)], sub:['단기자금 금리(SOFR) − 연준 기준선(IORB)','SOFR minus IORB'],
+      rows:[[['단기자금 금리 SOFR','SOFR'],sp?sp.sofr.toFixed(2)+'%':'n/a'],[['연준 기준선 IORB','IORB'],sp?sp.iorb.toFixed(2)+'%':'n/a'],[['5일 평균 차이','5-day avg gap'],pp(sp5avg),ppEn(sp5avg)],[['완충 자금 (역레포)','RRP cushion'],rrp?bKo(rrp[1]):'n/a',rrp?bEn(rrp[1]):'n/a']],
+      chart:{pts:spreads.slice(-30).map(x=>[x.d,x.bp]), zero:true, label:['차이 추이 (bp · 1bp = 0.01%p)','gap trend (bp)']}};
   }
   if(t==='events'){
     const ev=(macro.events||[]).filter(e=>e.date>=today).sort((a,b)=>a.date<b.date?-1:1).slice(0,4);
     if(!ev.length){ warnings.push('events: 이벤트 목록이 없어 자금시장 스트레스 주제로 대체'); return build('stress'); }
-    add('ko','main',`#이번주 유동성 캘린더 (${md_(today)}~)\n\n${ev.map(e=>`· ${md_(e.date)} ${e.ko}`).join('\n')}\n\n지금: ${nl?`순유동성 ${bKo(nl.nl)}`:''} · SOFR−IORB ${bp(sp?.bp)} · 역레포 ${rrp?bKo(rrp[1]):'n/a'}\n${NA_KO}${link('ko')}`);
-    add('en','main',`#Liquidity calendar (week of ${md_(today)})\n\n${ev.map(e=>`· ${md_(e.date)} ${e.en||e.ko}`).join('\n')}\n\nNow: ${nl?`net liquidity ${bEn(nl.nl)}`:''} · SOFR−IORB ${bp(sp?.bp)} · RRP ${rrp?bEn(rrp[1]):'n/a'} #Bitcoin\n${NA_EN}${link('en')}`);
-    return {kicker:['이번 주 유동성 캘린더','LIQUIDITY CALENDAR'], big:[`${ev.length}건`,`${ev.length} events`], sub:[`${md_(today)} 주간`,`week of ${md_(today)}`],
+    add('ko','main',`이번 주 비트코인이 지켜볼 일정\n\n${ev.map(e=>`${md_(e.date)}  ${e.ko}`).join('\n')}\n\n이런 일정마다 정부 계좌와 은행 준비금이 움직이고,\n비트코인으로 갈 수 있는 돈의 양도 달라집니다.${tailKo()}`);
+    add('en','main',`What Bitcoin is watching this week\n\n${ev.map(e=>`${md_(e.date)}  ${e.en||e.ko}`).join('\n')}\n\nEach of these moves the Treasury's cash pile and bank reserves,\nand with them the money that can reach Bitcoin.${tailEn()}`);
+    return {kicker:['이번 주 일정','THIS WEEK'], big:[`${ev.length}건`,`${ev.length} events`], sub:[`${md_(today)} 주간`,`week of ${md_(today)}`],
       rows:ev.map(e=>[[md_(e.date),md_(e.date)],[e.ko,e.en||e.ko]])};
   }
   if(t==='cycle'){
     const f=fs.readdirSync(outDir).filter(f=>/^drafts-\d{4}-\d\d-\d\d\.json$/.test(f)).sort().at(-1), j=f&&readJ(path.join(outDir,f));
     if(!j){ warnings.push('cycle: draft-posts.mjs 결과가 없어 순유동성 주제로 대체'); return build('liquidity'); }
-    for(const L of ['ko','en']){ const m=j.posts[L].find(p=>p.type==='main')||j.posts[L][0]; add(L,'main',m.text); j.posts[L].filter(p=>p!==m&&p.type!=='daily').forEach(p=>P[L].push({type:p.type,...(p.parts?{parts:p.parts}:{text:p.text})})); }
+    const s=j.summary, B=s.scenarios.find(x=>x.key==='B'), lag=s.best.lagDays;
+    const k=v=>v>=1000?'$'+(v/1000).toFixed(v>=100000?0:1)+'k':usd(v), ym=d=>`${d.slice(0,4)}년 ${+d.slice(5,7)}월`;
+    const lagKo=Math.abs(lag)<4?'비슷한 속도로 진행':lag>0?`${lag}일 앞서 진행`:`${-lag}일 늦게 진행`;
+    const lagEn=Math.abs(lag)<4?'on the same pace':lag>0?`${lag} days ahead`:`${-lag} days behind`;
+    add('ko','main',`비트코인, 지금 사이클 어디쯤일까\n\n고점 대비 ${pc(s.fromTop)}, 고점 후 ${s.daysSinceTop}일째\n가장 닮은 과거: ${s.best.year}년 사이클 (${lagKo})\n\n같은 흐름이 반복된다면\n다음 고점은 ${ym(s.nextTop.date)}쯤, ${k(B.target)}\n\n과거 패턴으로 계산한 값일 뿐 예측이 아닙니다.${tailKo()}`);
+    add('en','main',`Where is Bitcoin in its cycle?\n\n${pc(s.fromTop)} from the top, day ${s.daysSinceTop} since\nClosest past match: the ${s.best.year} cycle (${lagEn})\n\nIf that pattern repeats,\nthe next top lands around ${s.nextTop.date.slice(0,7)} at ${k(B.target)}\n\nPattern math, not a forecast.${tailEn()}`);
+    for(const L of ['ko','en']) j.posts[L].filter(p=>p.type==='thread').forEach(p=>P[L].push({type:p.type,parts:p.parts}));
     return {copyCard:true};
   }
   if(t==='liquidity'){
     const wow=nl&&nlPrev?nl.nl-nlPrev.nl:null, w4=nl&&nl4?nl.nl-nl4.nl:null;
     const fedD=nl&&nlPrev?nl.fed-nlPrev.fed:null, tgaD=nl&&nlPrev?nl.tga-nlPrev.tga:null;
-    add('ko','main',`#비트코인 유동성 체크 (${md_(nl?.d)} 기준)\n\n${nlKo}, 전주比 ${wow!=null?dKo(wow):'n/a'} · 4주 ${w4!=null?dKo(w4):'n/a'}\n· 연준 자산 ${nl?bKo(nl.fed):'n/a'} (${fedD!=null?dKo(fedD):'n/a'})\n· TGA ${nl?bKo(nl.tga):'n/a'} (${tgaD!=null?dKo(tgaD):'n/a'})\n· 역레포 ${rrp?bKo(rrp[1]):'n/a'}\nSOFR−IORB ${bp(sp?.bp)}\n${btcLineKo}\n${NA_KO}${link('ko')}`);
-    add('en','main',`#Bitcoin liquidity check (as of ${md_(nl?.d)})\n\nNet liquidity (Fed assets + RRP − TGA) ${nl?bEn(nl.nl):'n/a'}, ${wow!=null?dEn(wow):'n/a'} w/w · ${w4!=null?dEn(w4):'n/a'} 4w\n· Fed assets ${nl?bEn(nl.fed):'n/a'} (${fedD!=null?dEn(fedD):'n/a'})\n· TGA ${nl?bEn(nl.tga):'n/a'} (${tgaD!=null?dEn(tgaD):'n/a'})\n· RRP ${rrp?bEn(rrp[1]):'n/a'}\nSOFR−IORB ${bp(sp?.bp)}\n${btcLineEn}\n${NA_EN}${link('en')}`);
-    return {kicker:['순유동성','NET LIQUIDITY'], big:[nl?bKo(nl.nl):'n/a', nl?bEn(nl.nl):'n/a'], sub:['연준 자산 + 역레포 − TGA','Fed assets + RRP − TGA'],
-      rows:[[['전주 대비','w/w'],wow!=null?dKo(wow):'n/a', wow!=null?dEn(wow):'n/a'],[['4주 변화','4 weeks'],w4!=null?dKo(w4):'n/a', w4!=null?dEn(w4):'n/a'],[['TGA','TGA'],nl?bKo(nl.tga):'n/a',nl?bEn(nl.tga):'n/a'],[['SOFR−IORB','SOFR−IORB'],bp(sp?.bp)]],
+    const head=wow==null?'비트코인의 연료, 이번 주 점검':`비트코인의 연료, 이번 주 ${sizeKo(wow)}${wow>=0?'증가':'감소'}`;
+    const headEn=wow==null?'Bitcoin\'s fuel: weekly check':`Bitcoin's fuel ${wow>=0?'rose':'fell'} this week`;
+    const fedWhy=fedD==null?'':fedD>=0?'연준이 돈을 풂':'연준이 돈을 거둠', tgaWhy=tgaD==null?'':tgaD<=0?'정부 지출로 풀림':'세금·국채로 흡수';
+    add('ko','main',`${head}\n\n순유동성 ${nl?bKo(nl.nl):'n/a'}\n전주보다 ${wow!=null?dKo(wow):'n/a'}, 4주 동안 ${w4!=null?dKo(w4):'n/a'}\n\n▸ 연준 자산 ${fedD!=null?dKo(fedD):'n/a'} (${fedWhy})\n▸ 정부 계좌 TGA ${tgaD!=null?dKo(tgaD):'n/a'} (${tgaWhy})\n▸ 완충 자금(역레포) ${rrp?bKo(rrp[1]):'n/a'}\n\n${btcKo}${tailKo()}`);
+    add('en','main',`${headEn}\n\nNet liquidity ${nl?bEn(nl.nl):'n/a'}\n${wow!=null?dEn(wow):'n/a'} on the week, ${w4!=null?dEn(w4):'n/a'} over 4 weeks\n\n▸ Fed balance sheet ${fedD!=null?dEn(fedD):'n/a'}\n▸ Treasury cash (TGA) ${tgaD!=null?dEn(tgaD):'n/a'}${tgaD!=null?(tgaD<=0?' (spent into markets)':' (pulled from markets)'):''}\n▸ RRP cushion ${rrp?bEn(rrp[1]):'n/a'}\n\n${btcEn}${tailEn()}`);
+    return {kicker:['순유동성','NET LIQUIDITY'], big:[nl?bKo(nl.nl):'n/a', nl?bEn(nl.nl):'n/a'], sub:['연준 자산 + 역레포 − 정부 계좌(TGA)','Fed assets + RRP − TGA'],
+      rows:[[['전주 대비','vs last week'],wow!=null?dKo(wow):'n/a', wow!=null?dEn(wow):'n/a'],[['4주 변화','4 weeks'],w4!=null?dKo(w4):'n/a', w4!=null?dEn(w4):'n/a'],[['정부 계좌 TGA','Treasury cash'],nl?bKo(nl.tga):'n/a',nl?bEn(nl.tga):'n/a'],[['단기금리 − 기준선','SOFR − IORB'],pp(sp?.bp),ppEn(sp?.bp)]],
       chart:{pts:NL.slice(-12).map(x=>[x.d,x.nl]), label:['순유동성 (주간, $B)','Net liquidity (weekly, $B)']}};
   }
   if(t==='checklist'){
+    const tgaNow=tga?bKo(tga[1]/1000):'n/a', tga4K=tga4?bKo(tga4[1]/1000):'n/a';
     add('ko','thread',[
-      `🧵 비트코인 유동성 체크리스트 (${md_(today)})\n\n가격보다 자금시장을 먼저 본다. 측정 가능한 조건 ${met}/${known} 충족`,
-      `1/ ${mark(checks[0].ok)} TGA 꺾임\nTGA ${tga?bKo(tga[1]/1000):'n/a'} (${md_(tga?.[0])}), 전주 ${tgaPrev?bKo(tgaPrev[1]/1000):'n/a'} · 4주 전 ${tga4?bKo(tga4[1]/1000):'n/a'}\n정부 지출로 TGA가 줄면 민간에 현금이 풀린다.`,
-      `2/ ${mark(checks[1].ok)} SOFR 정상화\nSOFR−IORB ${bp(sp?.bp)} · 5일 평균 ${bp(sp5avg)}\nIORB 아래로 돌아와야 단기자금 긴장이 풀렸다고 본다.`,
-      `3/ ${mark(checks[2].ok)} 순유동성 플러스 전환\n${nlKo}, 4주 ${nl&&nl4?dKo(nl.nl-nl4.nl):'n/a'}\n연준 공급이 재무부 흡수를 앞질러야 BTC의 연료가 찬다.`,
-      `4/ 역레포 완충 ${rrp?bKo(rrp[1]):'n/a'}${rrp&&rrp[1]<50?' — 사실상 소진, 지준금이 직접 충격받는 구조':''}\n파생 OI 리셋은 아직 집계하지 않음.\n${btcLineKo}`,
-      `5/ 조건 충족 현황일 뿐 매수·매도 신호가 아닙니다. ${NA_KO}${url?'\n'+url+'#ko':''}`]);
+      `비트코인에 돈이 다시 들어올 조건\n3개 중 ${met}개 충족 🧵`,
+      `1/ ${mark(checks[0].ok)} 정부 계좌(TGA)가 줄고 있나\n\n4주 전 ${tga4K} → 지금 ${tgaNow}\n\n정부가 돈을 쓰면 그만큼 시장에 현금이 풀립니다.`,
+      `2/ ${mark(checks[1].ok)} 단기자금 금리가 내려왔나\n\n연준 기준선보다 ${pp(sp?.bp)} (5일 평균 ${pp(sp5avg)})\n\n기준선 아래로 내려와야 긴장이 풀렸다고 봅니다.`,
+      `3/ ${mark(checks[2].ok)} 순유동성이 늘었나\n\n4주 동안 ${nl&&nl4?dKo(nl.nl-nl4.nl):'n/a'} (지금 ${nl?bKo(nl.nl):'n/a'})\n\n연준이 푸는 돈이 정부가 거둬가는 돈보다 많아야 합니다.`,
+      `4/ ⚠️ 완충 자금(역레포) ${rrp?bKo(rrp[1]):'n/a'}\n\n${rrpDry?'사실상 바닥이라 충격이 오면 은행 준비금이 바로 흔들릴 수 있습니다.\n\n':''}파생상품 포지션 정리 여부는 아직 집계하지 않습니다.`,
+      `5/ 조건이 얼마나 채워졌는지 보여줄 뿐, 매수·매도 신호가 아닙니다.\n\n${btcKo}\n#비트코인 ${NA_KO}${url?'\n'+url+'#ko':''}`]);
     add('en','thread',[
-      `🧵 Bitcoin liquidity checklist (${md_(today)})\n\nFunding markets first, price second. Measurable conditions met: ${met}/${known}`,
-      `1/ ${mark(checks[0].ok)} TGA rolling over\nTGA ${tga?bEn(tga[1]/1000):'n/a'} (${md_(tga?.[0])}), last wk ${tgaPrev?bEn(tgaPrev[1]/1000):'n/a'} · 4 wks ago ${tga4?bEn(tga4[1]/1000):'n/a'}\nA falling TGA pushes cash back into markets.`,
-      `2/ ${mark(checks[1].ok)} SOFR normalising\nSOFR−IORB ${bp(sp?.bp)} · 5-day avg ${bp(sp5avg)}\nBack at/below IORB = funding strain easing.`,
-      `3/ ${mark(checks[2].ok)} Net liquidity turning up\n${nl?bEn(nl.nl):'n/a'}, 4w ${nl&&nl4?dEn(nl.nl-nl4.nl):'n/a'}\nFed supply has to outrun Treasury absorption.`,
-      `4/ RRP buffer ${rrp?bEn(rrp[1]):'n/a'}${rrp&&rrp[1]<50?' — basically empty; reserves take the hit directly':''}\nDerivatives OI reset: not tracked yet.\n${btcLineEn}`,
-      `5/ A status check, not a buy/sell signal. ${NA_EN}${url?'\n'+url+'#en':''}`]);
-    return {kicker:['유동성 체크리스트','LIQUIDITY CHECKLIST'], big:[`${met}/${known}`,`${met}/${known}`], sub:['측정 가능한 조건 충족','measurable conditions met'],
-      rows:checks.map(c=>[[c.ko,c.en],mark(c.ok)]).concat([[['역레포','RRP'],rrp?bKo(rrp[1]):'n/a',rrp?bEn(rrp[1]):'n/a']])};
+      `Conditions for money to flow back into Bitcoin\n${met} of 3 met 🧵`,
+      `1/ ${mark(checks[0].ok)} Is Treasury cash (TGA) falling?\n\n4 weeks ago ${tga4?bEn(tga4[1]/1000):'n/a'} → now ${tga?bEn(tga[1]/1000):'n/a'}\n\nWhen the government spends, cash flows back into markets.`,
+      `2/ ${mark(checks[1].ok)} Has the funding rate come down?\n\nSOFR is ${ppEn(sp?.bp)} vs the Fed's IORB (5-day avg ${ppEn(sp5avg)})\n\nBack below IORB = strain easing.`,
+      `3/ ${mark(checks[2].ok)} Is net liquidity rising?\n\n${nl&&nl4?dEn(nl.nl-nl4.nl):'n/a'} over 4 weeks (now ${nl?bEn(nl.nl):'n/a'})\n\nThe Fed has to add more than the Treasury takes.`,
+      `4/ ⚠️ RRP cushion ${rrp?bEn(rrp[1]):'n/a'}\n\n${rrpDry?'Basically empty, so shocks hit bank reserves directly.\n\n':''}Derivatives positioning isn't tracked yet.`,
+      `5/ A status check, not a buy or sell signal.\n\n${btcEn}\n#Bitcoin · ${NA_EN}${url?'\n'+url+'#en':''}`]);
+    return {kicker:['유동성 체크리스트','LIQUIDITY CHECKLIST'], big:[`${met}/${known}`,`${met}/${known}`], sub:['충족된 조건','conditions met'],
+      rows:[[['정부 계좌(TGA) 감소','Treasury cash falling'],mark(checks[0].ok)],[['단기금리가 기준선 아래로','SOFR back below IORB'],mark(checks[1].ok)],[['순유동성 4주 증가','Net liquidity up (4 wks)'],mark(checks[2].ok)],[['완충 자금 (역레포)','RRP cushion'],rrp?bKo(rrp[1]):'n/a',rrp?bEn(rrp[1]):'n/a']]};
   }
   return null;
 }
@@ -174,12 +192,12 @@ function build(t){
 let alertCard=null;
 if(ch24!=null&&Math.abs(ch24)>5){
   const st=spState(sp?.bp), drop=ch24<0;
-  const readKo=drop?(st==='stress'?'가격 급락 + SOFR 긴장 동반 → 시스템 스트레스 성격, 연준 대응 확인 필요':'가격 급락 + SOFR 안정권 → 레버리지 청산 성격'):'가격 급등 — 유동성 지표가 뒷받침하는지 확인';
-  const readEn=drop?(st==='stress'?'Sharp drop WITH funding stress → systemic flavour; watch the Fed':'Sharp drop, funding calm → looks like a leverage flush'):'Sharp rally — check whether liquidity backs it';
-  add('ko','main',`⚡ BTC 24시간 ${pc(ch24/100)} (${usd(price)})\n\n지금 자금시장\n· SOFR−IORB ${bp(sp?.bp)} (5일 ${bp(sp5avg)})\n· ${nl&&nl4?`순유동성 4주 ${dKo(nl.nl-nl4.nl)}`:'순유동성 n/a'}\n· 역레포 ${rrp?bKo(rrp[1]):'n/a'}\n\n${readKo}\n${NA_KO}${link('ko')}`);
-  add('en','main',`⚡ BTC ${pc(ch24/100)} in 24h (${usd(price)})\n\nFunding check\n· SOFR−IORB ${bp(sp?.bp)} (5d ${bp(sp5avg)})\n· ${nl&&nl4?`Net liquidity 4w ${dEn(nl.nl-nl4.nl)}`:'Net liquidity n/a'}\n· RRP ${rrp?bEn(rrp[1]):'n/a'}\n\n${readEn}\n${NA_EN}${link('en')}`);
-  alertCard={kicker:['BTC 급변','BTC MOVE'], big:[pc(ch24/100),pc(ch24/100)], sub:[`24시간 · ${usd(price)}`,`24h · ${usd(price)}`],
-    rows:[[['SOFR−IORB','SOFR−IORB'],bp(sp?.bp)],[['순유동성 4주','Net liq. 4w'],nl&&nl4?dKo(nl.nl-nl4.nl):'n/a',nl&&nl4?dEn(nl.nl-nl4.nl):'n/a'],[['역레포','RRP'],rrp?bKo(rrp[1]):'n/a',rrp?bEn(rrp[1]):'n/a']]};
+  const readKo=drop?(st==='stress'?'자금시장도 흔들리는 중\n→ 시스템 스트레스에 가까움. 연준 대응을 지켜볼 때':'자금시장은 비교적 차분\n→ 빚내서 산 물량이 정리되는 쪽에 가까움'):'유동성 지표가 이 상승을 받쳐주는지 확인이 필요합니다';
+  const readEn=drop?(st==='stress'?'Funding markets are shaking too\n→ looks systemic; watch the Fed':'Funding markets are fairly calm\n→ looks like leverage being flushed'):'Check whether liquidity backs this rally';
+  add('ko','main',`⚡ 비트코인 24시간 ${pc(ch24/100)}\n${usd(price)}\n\n${readKo}\n\n단기금리: 기준선보다 ${pp(sp?.bp)}\n순유동성 4주: ${nl&&nl4?dKo(nl.nl-nl4.nl):'n/a'}${tailKo()}`);
+  add('en','main',`⚡ Bitcoin ${pc(ch24/100)} in 24h\n${usd(price)}\n\n${readEn}\n\nSOFR vs IORB: ${ppEn(sp?.bp)}\nNet liquidity, 4 wks: ${nl&&nl4?dEn(nl.nl-nl4.nl):'n/a'}${tailEn()}`);
+  alertCard={kicker:['비트코인 급변','BTC MOVE'], big:[pc(ch24/100),pc(ch24/100)], sub:[`24시간 · ${usd(price)}`,`24h · ${usd(price)}`],
+    rows:[[['단기금리 − 기준선','SOFR − IORB'],pp(sp?.bp),ppEn(sp?.bp)],[['순유동성 4주','Net liq. 4 wks'],nl&&nl4?dKo(nl.nl-nl4.nl):'n/a',nl&&nl4?dEn(nl.nl-nl4.nl):'n/a'],[['완충 자금 (역레포)','RRP cushion'],rrp?bKo(rrp[1]):'n/a',rrp?bEn(rrp[1]):'n/a']]};
 }
 const lead=P.ko.length>0;
 if(lead){ P.ko[0].type='main'; P.en[0].type='main'; }
@@ -189,21 +207,34 @@ else if(!lead){ topic='rest'; }
 if(alertCard) card=alertCard;
 /* ---------- view post: opinion tied to the thesis + forward outlook ---------- */
 const OPEN={
-  gold:['금은 통화 신뢰를, BTC는 잉여 유동성을 반영한다.','Gold prices trust in money; BTC prices surplus liquidity.'],
-  stress:['SOFR가 높으면 잉여 유동성이 레버리지 비용으로 샌다.','High SOFR drains surplus liquidity into funding costs.'],
-  events:['이번 주 일정은 TGA와 지준금을 거쳐 잉여 유동성의 크기를 바꾼다.','This week\'s calendar moves liquidity via the TGA and reserves.'],
-  cycle:['반감기 사이클도 유동성 환경 안에서 움직인다. 사이클 위치보다 연료의 방향이 먼저다.','Halving cycles run inside the liquidity regime.'],
-  liquidity:['가격을 보기 전에 유동성의 다음 방향을 먼저 읽는다.','Read liquidity\'s next move before price.'],
-  checklist:['체크리스트가 채워질수록 잉여 유동성이 BTC로 흘러갈 길이 열린다.','Each box ticked opens a path for liquidity to reach BTC.'],
-  alert:['급변의 성격은 자금시장이 말해준다. 유동성이 버티면 청산, 깨지면 위기.','Funding tells you what a crash is: holds = flush, breaks = crisis.'],
+  gold:['금이 버티는 건 화폐 신뢰 때문이고, 비트코인이 오르려면 남는 돈이 늘어야 합니다.','Gold holds on trust; Bitcoin needs spare money to grow.'],
+  stress:['단기금리가 높으면 남는 돈이 이자 비용으로 빠져나갑니다.','High funding rates drain spare money into interest costs.'],
+  events:['일정 하나하나가 시장에 남는 돈의 양을 바꿉니다.','Each event shifts how much spare money is left.'],
+  cycle:['사이클도 결국 유동성 환경 안에서 움직입니다.','Cycles still move inside the liquidity backdrop.'],
+  liquidity:['가격보다 돈의 흐름을 먼저 봅니다.','Watch the money before the price.'],
+  checklist:['조건이 채워질수록 남는 돈이 비트코인으로 갈 길이 열립니다.','Each box ticked opens a path for money to reach Bitcoin.'],
+  alert:['급변의 성격은 가격이 아니라 자금시장이 알려줍니다.','Funding markets, not price, tell you what a crash is.'],
 };
+const PLAIN={tga:[['정부 지출 (TGA↓)','세금·국채 흡수 (TGA↑)'],['Treasury spending (TGA↓)','Treasury draining (TGA↑)']],
+  sofr:[['단기금리 안정','단기금리 긴장'],['funding calm','funding tight']], res:[['은행 준비금↑','은행 준비금↓'],['bank reserves↑','bank reserves↓']],
+  fed:[['연준 자산↑','연준 자산↓'],['Fed assets↑','Fed assets↓']], m2:[['M2 증가','M2 둔화'],['M2 growing','M2 slowing']]};
+const lab=(s,i)=>PLAIN[s.key][i][s.v>0?0:1];
+const FLIP={sofr:['단기금리가 기준선 아래로 내려오면','SOFR drops below IORB'],tga:['정부 계좌(TGA)가 줄면','the TGA starts falling'],res:['은행 준비금이 회복되면','bank reserves recover'],fed:['연준 자산이 다시 늘면','the Fed balance sheet grows']};
+const flipKey=['sofr','tga','res','fed'].find(k=>sig.find(s=>s.key===k&&s.v<1));
+const RES_KO={expand:'확장 신호가 더 강해집니다',contract:'수축 압력이 약해질 수 있습니다',flat:'\'확장\' 쪽으로 기울 수 있습니다'};
+const RES_EN={expand:'the expansion case gets stronger',contract:'the squeeze could ease',flat:'it could tip toward expansion'};
+const viewKo=(withOpen)=>{ const up=sig.filter(s=>s.v>0).map(s=>lab(s,0)), dn=sig.filter(s=>s.v<0).map(s=>lab(s,0));
+  return `💡 관점: 시장에 남는 돈 = 비트코인 가격\n\n${withOpen?OPEN[alertCard?'alert':topic][0]+'\n\n':''}앞으로 4~8주 유동성: ${OUT_KO[outlook]}\n${up.length?`늘리는 쪽: ${up.join(', ')}\n`:''}${dn.length?`줄이는 쪽: ${dn.join(', ')}\n`:''}${flipKey?`\n${FLIP[flipKey][0]} ${RES_KO[outlook]}.\n`:''}\n※ 개인 관점, 투자 조언 아님`; };
+const viewEn=(withOpen)=>{ const up=sig.filter(s=>s.v>0).map(s=>lab(s,1)), dn=sig.filter(s=>s.v<0).map(s=>lab(s,1));
+  return `💡 View: spare money in the market = Bitcoin's price\n\n${withOpen?OPEN[alertCard?'alert':topic][1]+'\n\n':''}Next 4–8 weeks of liquidity: ${OUT_EN[outlook]}\n${up.length?`Adding: ${up.join(', ')}\n`:''}${dn.length?`Draining: ${dn.join(', ')}\n`:''}${flipKey?`\nIf ${FLIP[flipKey][1]}, ${RES_EN[outlook]}.\n`:''}\nOpinion · ${NA_EN}`; };
 if(topic!=='rest'&&outlook){
-  const o=OPEN[alertCard?'alert':topic]||OPEN.liquidity;
-  const pm=(p,m)=>[p.length?'➕ '+p.join('·'):'',m.length?'➖ '+m.join('·'):''].filter(Boolean).join('  ');
-  add('ko','view',`💡 관점: 잉여 유동성 = BTC 가격\n\n${o[0]}\n\n${outKo}\n${pm(plus,minus)}${rrpDry?'\n역레포 소진 → 충격 증폭':''}${flipKo.length?`\n전환 신호: ${flipKo.join(', ')}`:''}\n※ 개인 관점, 투자 조언 아님`);
-  add('en','view',`💡 View: surplus liquidity = BTC price\n\n${o[1]}\n\n${outEn}\n${pm(plusEn,minusEn)}${rrpDry?'\nRRP buffer gone → shocks amplified':''}${flipEn.length?`\nFlips if: ${flipEn.join(', ')}`:''}\nOpinion, ${NA_EN}`);
-  if(topic==='checklist'){ for(const L of ['ko','en']) P[L]=P[L].filter(p=>p.type!=='view'); } // outlook goes inside the thread instead
-  if(topic==='checklist') for(const L of ['ko','en']){ const th=P[L].find(p=>p.parts); if(th){ th.parts.splice(th.parts.length-1,0,L==='ko'?`4.5/ ${outKo}\n${pm(plus,minus)}\n${o[0]}`:`4.5/ ${outEn}\n${pm(plusEn,minusEn)}\n${o[1]}`); th.parts=th.parts.map((t,k)=>k?t.replace(/^\d+(\.\d+)?\//,k+'/'):t); } }
+  if(topic==='checklist'){
+    for(const L of ['ko','en']){ const th=P[L].find(p=>p.parts); if(!th) continue; const v=(L==='ko'?viewKo:viewEn)(false).replace(/^💡[^\n]*\n\n/,'').replace(/\n\n※[^\n]*$|\n\nOpinion[^\n]*$/,'');
+      th.parts.splice(th.parts.length-1,0,'X/ '+v); th.parts=th.parts.map((t,k)=>k?t.replace(/^(\d+|X)\//,k+'/'):t); }
+  } else {
+    const ko=xlen(viewKo(true))<=280?viewKo(true):viewKo(false), en=xlen(viewEn(true))<=280?viewEn(true):viewEn(false);
+    add('ko','view',ko); add('en','view',en);
+  }
 }
 // thread-only days: the first part doubles as the main post text
 for(const L of ['ko','en']) if(!P[L].some(p=>p.type==='main')&&P[L][0]?.parts) P[L].unshift({type:'main',text:P[L][0].parts.join('\n\n---\n\n')});
