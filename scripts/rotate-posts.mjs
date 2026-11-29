@@ -62,8 +62,8 @@ const usd=v=>'$'+Math.round(v).toLocaleString('en-US');
 const pc=(v,d=1)=>v==null||!isFinite(v)?'n/a':(v>0?'+':v<0?'−':'')+Math.abs(v*100).toFixed(d)+'%';
 const ret=(a,b)=>a&&b?b/a-1:null;
 const sgn=v=>v>0?'+':v<0?'−':'±';
-const bKo=v=>{ const a=Math.abs(v); return a>=1000?`$${(a/1000).toFixed(2)}조`:`$${Math.round(a*10).toLocaleString('en-US')}억`; };   // v in USD billions
-const bEn=v=>{ const a=Math.abs(v); return a>=1000?`$${(a/1000).toFixed(2)}T`:a>=10?`$${Math.round(a)}B`:`$${a.toFixed(1)}B`; };
+const bKo=v=>{ const a=Math.abs(v); return a>=999.95?`$${(a/1000).toFixed(2)}조`:`$${Math.round(a*10).toLocaleString('en-US')}억`; };   // v in USD billions
+const bEn=v=>{ const a=Math.abs(v); return a>=999.5?`$${(a/1000).toFixed(2)}T`:a>=10?`$${Math.round(a)}B`:`$${a.toFixed(1)}B`; };
 const dKo=(v)=>sgn(v)+bKo(v), dEn=v=>sgn(v)+bEn(v);
 const md_=d=>d?`${+d.slice(5,7)}/${+d.slice(8,10)}`:'?';
 const bp=v=>v==null?'n/a':`${v>0?'+':v<0?'−':'±'}${Math.abs(v)}bp`;
@@ -205,35 +205,60 @@ let card=null;
 if(topic!=='rest'){ const n0=P.ko.length; card=build(topic); if(lead){ for(const L of ['ko','en']) P[L].slice(n0).forEach(p=>{ if(p.type==='main') p.type=topic; }); } }
 else if(!lead){ topic='rest'; }
 if(alertCard) card=alertCard;
-/* ---------- view post: opinion tied to the thesis + forward outlook ---------- */
+/* ---------- view post: narrative insight tied to the thesis + forward outlook ----------
+   Written as prose (what is adding money, what is draining it, what that means for the next 4–8 weeks,
+   and what would change the call). Too long for one X post → split into numbered parts at paragraph/sentence breaks. */
 const OPEN={
-  gold:['금이 버티는 건 화폐 신뢰 때문이고, 비트코인이 오르려면 남는 돈이 늘어야 합니다.','Gold holds on trust; Bitcoin needs spare money to grow.'],
-  stress:['단기금리가 높으면 남는 돈이 이자 비용으로 빠져나갑니다.','High funding rates drain spare money into interest costs.'],
-  events:['일정 하나하나가 시장에 남는 돈의 양을 바꿉니다.','Each event shifts how much spare money is left.'],
-  cycle:['사이클도 결국 유동성 환경 안에서 움직입니다.','Cycles still move inside the liquidity backdrop.'],
-  liquidity:['가격보다 돈의 흐름을 먼저 봅니다.','Watch the money before the price.'],
-  checklist:['조건이 채워질수록 남는 돈이 비트코인으로 갈 길이 열립니다.','Each box ticked opens a path for money to reach Bitcoin.'],
-  alert:['급변의 성격은 가격이 아니라 자금시장이 알려줍니다.','Funding markets, not price, tell you what a crash is.'],
+  gold:['금이 버티는 건 화폐에 대한 신뢰 덕분이지만, 비트코인이 오르려면 시장에 남는 돈이 늘어야 합니다.','Gold holds up on trust in money; Bitcoin needs spare money in the system to rise.'],
+  stress:['단기자금 금리가 높으면 시장에 남는 돈이 이자 비용으로 빠져나갑니다.','When funding rates run hot, spare money leaks out as interest costs.'],
+  events:['이번 주 일정 하나하나가 시장에 남는 돈의 양을 바꿉니다.','Each event this week shifts how much spare money is left in the system.'],
+  cycle:['사이클 위치도 중요하지만, 사이클 역시 유동성 환경 안에서 움직입니다.','The cycle clock matters, but cycles still move inside the liquidity backdrop.'],
+  liquidity:['비트코인 가격은 결국 시장에 남는 돈의 크기를 따라간다고 봅니다.','Bitcoin\'s price ultimately follows the amount of spare money in the system.'],
+  checklist:['',''],
+  alert:['급락의 성격은 가격이 아니라 자금시장이 알려줍니다.','Funding markets, not price, tell you what kind of drop this is.'],
 };
-const PLAIN={tga:[['정부 지출 (TGA↓)','세금·국채 흡수 (TGA↑)'],['Treasury spending (TGA↓)','Treasury draining (TGA↑)']],
-  sofr:[['단기금리 안정','단기금리 긴장'],['funding calm','funding tight']], res:[['은행 준비금↑','은행 준비금↓'],['bank reserves↑','bank reserves↓']],
-  fed:[['연준 자산↑','연준 자산↓'],['Fed assets↑','Fed assets↓']], m2:[['M2 증가','M2 둔화'],['M2 growing','M2 slowing']]};
-const lab=(s,i)=>PLAIN[s.key][i][s.v>0?0:1];
-const FLIP={sofr:['단기금리가 기준선 아래로 내려오면','SOFR drops below IORB'],tga:['정부 계좌(TGA)가 줄면','the TGA starts falling'],res:['은행 준비금이 회복되면','bank reserves recover'],fed:['연준 자산이 다시 늘면','the Fed balance sheet grows']};
-const flipKey=['sofr','tga','res','fed'].find(k=>sig.find(s=>s.key===k&&s.v<1));
-const RES_KO={expand:'확장 신호가 더 강해집니다',contract:'수축 압력이 약해질 수 있습니다',flat:'\'확장\' 쪽으로 기울 수 있습니다'};
-const RES_EN={expand:'the expansion case gets stronger',contract:'the squeeze could ease',flat:'it could tip toward expansion'};
-const viewKo=(withOpen)=>{ const up=sig.filter(s=>s.v>0).map(s=>lab(s,0)), dn=sig.filter(s=>s.v<0).map(s=>lab(s,0));
-  return `💡 관점: 시장에 남는 돈 = 비트코인 가격\n\n${withOpen?OPEN[alertCard?'alert':topic][0]+'\n\n':''}앞으로 4~8주 유동성: ${OUT_KO[outlook]}\n${up.length?`늘리는 쪽: ${up.join(', ')}\n`:''}${dn.length?`줄이는 쪽: ${dn.join(', ')}\n`:''}${flipKey?`\n${FLIP[flipKey][0]} ${RES_KO[outlook]}.\n`:''}\n※ 개인 관점, 투자 조언 아님`; };
-const viewEn=(withOpen)=>{ const up=sig.filter(s=>s.v>0).map(s=>lab(s,1)), dn=sig.filter(s=>s.v<0).map(s=>lab(s,1));
-  return `💡 View: spare money in the market = Bitcoin's price\n\n${withOpen?OPEN[alertCard?'alert':topic][1]+'\n\n':''}Next 4–8 weeks of liquidity: ${OUT_EN[outlook]}\n${up.length?`Adding: ${up.join(', ')}\n`:''}${dn.length?`Draining: ${dn.join(', ')}\n`:''}${flipKey?`\nIf ${FLIP[flipKey][1]}, ${RES_EN[outlook]}.\n`:''}\nOpinion · ${NA_EN}`; };
+const g=k=>sig.find(s=>s.key===k);
+const tgaD=tga&&tga4?(tga[1]-tga4[1])/1000:null, resD=res&&res4?res[1]-res4[1]:null, fedD4=W.length>4?(W.at(-1)[1]-W.at(-5)[1])/1000:null;
+const SENT={
+  tga:{ko:[`정부가 계좌에 쌓아둔 돈을 쓰면서(TGA 4주 ${tgaD!=null?dKo(tgaD):''}) 시장에 현금이 풀렸습니다.`,`세금과 국채 발행으로 정부 계좌가 불어나(TGA 4주 ${tgaD!=null?dKo(tgaD):''}) 시장의 돈을 빨아들였습니다.`],
+       en:[`The Treasury has been spending down its cash (TGA ${tgaD!=null?dEn(tgaD):''} in 4 weeks), pushing money back into markets.`,`Taxes and debt issuance swelled the Treasury's account (TGA ${tgaD!=null?dEn(tgaD):''} in 4 weeks), pulling money out.`]},
+  sofr:{ko:[`단기자금 금리도 연준 기준선 아래로 내려와 자금시장이 편안합니다.`,`단기자금 금리가 연준 기준선보다 ${pp(sp5avg)} 높아 돈 빌리는 비용이 부담스럽습니다.`,`단기자금 금리가 연준 기준선보다 살짝 높아(5일 평균 ${pp(sp5avg)}) 긴장이 다 풀리진 않았습니다.`],
+        en:[`Funding rates have slipped below the Fed's reference rate, so money markets are relaxed.`,`Funding rates sit ${ppEn(sp5avg)} above the Fed's reference rate, making leverage expensive.`,`Funding rates are still slightly above the Fed's reference rate (5-day avg ${ppEn(sp5avg)}), so the strain hasn't fully cleared.`]},
+  res:{ko:[`은행 준비금도 4주간 ${resD!=null?dKo(resD):''} 늘어 대출 여력이 커졌습니다.`,`은행 준비금은 4주간 ${resD!=null?dKo(resD):''} 줄어 완충력이 약해졌습니다.`],
+       en:[`Bank reserves rose ${resD!=null?dEn(resD):''} in 4 weeks, giving banks more room to lend.`,`Bank reserves fell ${resD!=null?dEn(resD):''} in 4 weeks, thinning the cushion.`]},
+  fed:{ko:[`연준도 자산을 늘리며(4주 ${fedD4!=null?dKo(fedD4):''}) 돈을 풀고 있습니다.`,`연준은 오히려 자산을 줄이고 있습니다(4주 ${fedD4!=null?dKo(fedD4):''}).`],
+       en:[`The Fed is adding to its balance sheet (${fedD4!=null?dEn(fedD4):''} in 4 weeks).`,`The Fed, meanwhile, is shrinking its balance sheet (${fedD4!=null?dEn(fedD4):''} in 4 weeks).`]},
+  m2:{ko:[`시중 통화량(M2)도 연율 ${pc(m2ann)} 속도로 늘고 있습니다.`,`시중 통화량(M2) 증가세는 둔해지고 있습니다(연율 ${pc(m2ann)}).`],
+      en:[`Broad money (M2) is growing at a ${pc(m2ann)} annualized pace.`,`Broad money (M2) growth is slowing (${pc(m2ann)} annualized).`]},
+};
+const sent=(s,i)=>{ const L=i===0?'ko':'en', arr=SENT[s.key][L]; if(s.v>0) return arr[0]; if(s.v<0) return arr[1]; return s.key==='sofr'?arr[2]:null; };
+const FLIPN={sofr:['단기자금 금리가 기준선 아래로 내려오면','once funding rates drop below the Fed\'s reference rate'],tga:['정부가 계좌의 돈을 쓰기 시작하면','once the Treasury starts spending down its cash'],res:['은행 준비금이 다시 늘면','once bank reserves rebuild'],fed:['연준이 자산을 다시 늘리면','once the Fed grows its balance sheet again']};
+function narrative(i){
+  const ko=i===0, up=sig.filter(s=>s.v>0).map(s=>sent(s,i)).filter(Boolean), dn=sig.filter(s=>s.v<=0).map(s=>sent(s,i)).filter(Boolean);
+  if(rrpDry) dn.push(ko?'게다가 완충 자금(역레포)이 바닥이라 작은 충격도 그대로 전달되기 쉽습니다.':'And with the RRP cushion empty, even small shocks pass straight through.');
+  const lead={expand:['지금 유동성은 다시 늘어날 조짐을 보입니다.','Right now, liquidity looks set to grow again.'],contract:['지금 유동성은 줄어드는 쪽으로 기울고 있습니다.','Right now, liquidity is tilting toward shrinking.'],flat:['지금 유동성은 방향이 엇갈립니다.','Right now, liquidity is pulling both ways.']}[outlook][i];
+  const p1=[OPEN[alertCard?'alert':topic]?.[i],lead,...up].filter(Boolean).join(' ');
+  const p2=dn.length?(ko?'반면 ':'On the other side, ')+dn.join(' ').replace(/^(.)/,c=>ko?c:c.toLowerCase()):'';
+  let p3;
+  if(outlook==='expand'){ const risk=sig.find(s=>s.v<0); p3=ko?`그래서 앞으로 4~8주는 유동성이 늘어나는 쪽에 무게를 둡니다. 남는 돈이 곧 비트코인 가격이라는 관점에서 보면 우호적인 환경입니다.${risk&&FLIPN[risk.key]?' 다만 이 흐름이 꺾이는 신호가 나오는지 계속 지켜볼 생각입니다.':''}`:`So for the next 4–8 weeks I lean toward expanding liquidity, a friendly backdrop if Bitcoin tracks spare money.${risk?' I\'ll keep watching for signs it rolls over.':''}`; }
+  else { const fk=['sofr','tga','res','fed'].find(k=>g(k)&&g(k).v<1); const flip=fk?FLIPN[fk][i]:null;
+    p3=ko?(outlook==='contract'?`그래서 앞으로 4~8주는 유동성이 줄어드는 쪽에 무게를 둡니다. 비트코인에는 역풍입니다.`:`그래서 앞으로 4~8주는 어느 한쪽으로 확신하기 어려운 '혼조'로 봅니다.`)+(flip?` ${flip} 비트코인으로 흘러갈 돈이 늘어날 가능성이 커진다고 봅니다.`:'')
+         :(outlook==='contract'?`So for the next 4–8 weeks I lean toward shrinking liquidity, a headwind for Bitcoin.`:`So the next 4–8 weeks look mixed to me.`)+(flip?` The odds of more money flowing to Bitcoin improve ${flip}.`:''); }
+  return [p1,p2,p3].filter(Boolean);
+}
+function pack(head,paras,tail){
+  const units=[]; for(const [pi,p] of paras.entries()){ const lim=pi===0&&head?255-xlen(head):230; if(xlen(p)<=lim) units.push(p); else { let cur=''; for(const s of p.match(/[^.!?]+[.!?]+\)?\s*/g)||[p]){ if(cur&&xlen(cur+s)>(units.length?230:lim)){ units.push(cur.trim()); cur=''; } cur+=s; } if(cur.trim()) units.push(cur.trim()); } }
+  const parts=[]; let cur=head;
+  for(const u of units){ const nxt=cur?cur+'\n\n'+u:u; if(xlen(nxt)>268&&cur&&cur!==head){ parts.push(cur); cur=u; } else cur=nxt; }
+  cur=cur+'\n\n'+tail; if(xlen(cur)>270){ const k=cur.lastIndexOf('\n\n'+tail); parts.push(cur.slice(0,k)); cur=tail; } parts.push(cur);
+  return parts.length>1?parts.map((t,k)=>`${t}${t===tail?'':''} (${k+1}/${parts.length})`.replace(/\n\n(\(\d+\/\d+\))$/,' $1')):parts;
+}
 if(topic!=='rest'&&outlook){
-  if(topic==='checklist'){
-    for(const L of ['ko','en']){ const th=P[L].find(p=>p.parts); if(!th) continue; const v=(L==='ko'?viewKo:viewEn)(false).replace(/^💡[^\n]*\n\n/,'').replace(/\n\n※[^\n]*$|\n\nOpinion[^\n]*$/,'');
-      th.parts.splice(th.parts.length-1,0,'X/ '+v); th.parts=th.parts.map((t,k)=>k?t.replace(/^(\d+|X)\//,k+'/'):t); }
-  } else {
-    const ko=xlen(viewKo(true))<=280?viewKo(true):viewKo(false), en=xlen(viewEn(true))<=280?viewEn(true):viewEn(false);
-    add('ko','view',ko); add('en','view',en);
+  for(const [L,i] of [['ko',0],['en',1]]){
+    const paras=narrative(i), head=i===0?'💡 관점: 시장에 남는 돈 = 비트코인 가격':'💡 View: spare money in the system = Bitcoin\'s price', tail=i===0?'※ 개인 관점, 투자 조언 아님':`Opinion · ${NA_EN}`;
+    if(topic==='checklist'){ const th=P[L].find(p=>p.parts); if(th){ const body=pack('',paras,'').map(t=>t.replace(/\s*\(\d+\/\d+\)$/,'').trim()).filter(Boolean); th.parts.splice(th.parts.length-1,0,...body.map(b=>'X/ '+b)); th.parts=th.parts.map((t,k)=>k?t.replace(/^(\d+|X)\//,k+'/'):t); } continue; }
+    const full=`${head}\n\n${paras.join('\n\n')}\n\n${tail}`, parts=pack(head,paras,tail);
+    P[L].push(parts.length>1?{type:'view',text:full,parts}:{type:'view',text:full});
   }
 }
 // thread-only days: the first part doubles as the main post text
@@ -299,7 +324,7 @@ const facts=[
 ];
 const md=[`# X drafts — ${today} · ${NAMES[topic]||topic}${alertCard?' · ⚡ 급변 알림':''}`,'',
  warnings.length?`> ⚠️ ${warnings.join('\n> ⚠️ ')}\n`:'',
- ...['ko','en'].flatMap(L=>[`## ${L==='ko'?'한국어':'English'}`,'',...P[L].flatMap(p=>[`### ${p.type} ${p.ok?'':'⚠️ over 280'} (${p.lengths.join(' / ')})`,'',...(p.parts?p.parts.map(t=>t+'\n\n---'):[p.text]),'',cards.length?`Image: post-card-${L}.png`:'',''])]),
+ ...['ko','en'].flatMap(L=>[`## ${L==='ko'?'한국어':'English'}`,'',...P[L].flatMap(p=>[`### ${p.type} ${p.ok?'':'⚠️ over 280'} (${p.lengths.join(' / ')})`,'',...(p.type==='view'&&p.parts?[p.text,'',`_X에 올릴 때는 ${p.parts.length}개 게시글 스레드로:_`,'',...p.parts.map(t=>t+'\n\n---')]:p.parts?p.parts.map(t=>t+'\n\n---'):[p.text]),'',cards.length?`Image: post-card-${L}.png`:'',''])]),
  '## 유동성 전망 (관점 초안의 근거)','',
  outlook?`**${outKo}**`:'지표가 3개 미만이라 전망을 만들지 않았습니다.','',
  ...sig.map(s=>`- ${s.v>0?'➕':s.v<0?'➖':'⚪'} ${s.ko}: ${s.dKo}`),
