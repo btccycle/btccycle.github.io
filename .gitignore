@@ -2,3 +2,5 @@ out/
 data.json
 node_modules/
 macro.json
+macro-series.json
+extra.json

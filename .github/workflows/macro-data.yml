@@ -1,0 +1,41 @@
+name: macro-data
+
+# Fetches FRED / NY Fed liquidity series and publishes them to the `macro-data` branch
+# (macro-series.json), so the daily X-draft job can read them with plain git.
+on:
+  schedule:
+    - cron: '23 10 * * *'   # ~05:23 / 06:23 ET, before the 07:47 ET draft job
+    - cron: '23 22 * * *'   # evening refresh (H.4.1 is released Thursday 16:30 ET)
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/macro-data.yml'
+      - 'scripts/fetch-macro.mjs'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: macro-data
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Fetch series
+        run: node scripts/fetch-macro.mjs --out "$RUNNER_TEMP/macro-series.json"
+      - name: Publish to macro-data branch
+        run: |
+          cd "$RUNNER_TEMP"
+          rm -rf pub && mkdir pub && cd pub
+          git init -q -b macro-data
+          cp "$RUNNER_TEMP/macro-series.json" .
+          git add macro-series.json
+          git -c user.name="btccycle" -c user.email="btccycle@users.noreply.github.com" commit -q -m "macro data $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" macro-data
