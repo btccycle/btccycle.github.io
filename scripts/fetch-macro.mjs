@@ -75,11 +75,15 @@ const byDate = (ops, fields, keep) => {
   return Object.entries(m).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([d, v]) => [d, Math.round(v * 1000) / 1000]);
 };
 try {
-  const j = JSON.parse(await get(`${NYF}/tsy/purchases/summary/last/100.json`));
+  let j, last;
+  for (const u of ['tsy/purchases/results/summary/last/60.json', 'tsy/all/results/summary/last/60.json', 'tsy/all/results/summary/lastTwoWeeks.json']) {
+    try { j = JSON.parse(await get(`${NYF}/${u}`, 2)); break; } catch (e) { last = e; }
+  }
+  if (!j) throw last;
   const ops = j.treasury?.auctions || [];
   if (!ops.length) throw new Error('no operations');
   series.NYF_TSY_BUY = byDate(ops, ['totalParAmtAccepted', 'totalAmtAccepted', 'acceptedAmt'],
-    o => !/cancel/i.test(o.auctionStatus || ''));
+    o => !/cancel/i.test(o.auctionStatus || '') && !/sale/i.test(o.operationType || '') && o.operationDirection !== 'S');
 } catch (e) { errors.push(`NYF_TSY_BUY: ${e.message}`); }
 try {
   const j = JSON.parse(await get(`${NYF}/rp/repo/all/results/last/120.json`));
