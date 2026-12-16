@@ -7,15 +7,21 @@
  * Runs in GitHub Actions (.github/workflows/macro-data.yml), which publishes the result
  * to the `macro-data` branch, so the daily draft job never has to fetch these sites itself.
  *
- * Output: {fetchedAt, series:{WALCL,WTREGEN,WRESBAL,RRPONTSYD,IORB,M2SL,SOFR:[[date,value]...]}, errors:[...]}
- * Values are copied as published (WALCL/WTREGEN/WRESBAL $M; RRPONTSYD/M2SL $B; SOFR/IORB %).
+ * Output: {fetchedAt, series:{...:[[date,value]...]}, errors:[...]}
+ * FRED (values as published): WALCL/WTREGEN/WRESBAL $M; RRPONTSYD/M2SL $B; IORB %;
+ *   TOTLL (bank loans & leases, all commercial banks, weekly) $B; DPSACBW027SBOG (bank deposits, weekly) $B;
+ *   MORTGAGE30US (30y mortgage rate, weekly) %; DGS10 (10y Treasury, daily) %;
+ *   DRTSCILM (SLOOS: net % of banks tightening C&I standards, quarterly) %.
+ * NY Fed Markets API: SOFR, EFFR (%); NYF_TSY_BUY (outright Treasury purchases accepted, by operation date, $B —
+ *   reserve-management purchases plus reinvestments); NYF_SRF (standing repo operations accepted, by date, $B).
  * Missing values ('.' or empty) are dropped; nothing is estimated.
  */
 import fs from 'node:fs';
 const arg = k => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : null; };
 const today = arg('date') || new Date().toISOString().slice(0, 10);
 const back = days => new Date(Date.parse(today) - days * 864e5).toISOString().slice(0, 10);
-const FRED = { WALCL: 75, WTREGEN: 75, WRESBAL: 75, RRPONTSYD: 75, IORB: 75, M2SL: 460 };
+const FRED = { WALCL: 120, WTREGEN: 120, WRESBAL: 120, RRPONTSYD: 75, IORB: 75, M2SL: 460,
+  TOTLL: 200, DPSACBW027SBOG: 200, MORTGAGE30US: 200, DGS10: 120, DRTSCILM: 800 };
 const series = {}, errors = [];
 
 async function get(url, tries = 3) {
@@ -43,15 +49,44 @@ for (const [id, days] of Object.entries(FRED)) {
   } catch (e) { errors.push(`${id}: ${e.message}`); }
 }
 
+const NYF = 'https://markets.newyorkfed.org/api';
+async function nyRate(id, path) {
+  try {
+    const j = JSON.parse(await get(`${NYF}/rates/${path}/last/40.json`));
+    const rows = (j.refRates || [])
+      .filter(r => r.effectiveDate && r.percentRate != null && isFinite(+r.percentRate))
+      .map(r => [r.effectiveDate, +r.percentRate])
+      .sort((a, b) => (a[0] < b[0] ? -1 : 1));
+    if (!rows.length) throw new Error('no rows');
+    series[id] = rows;
+  } catch (e) { errors.push(`${id}: ${e.message}`); }
+}
+await nyRate('SOFR', 'secured/sofr');
+await nyRate('EFFR', 'unsecured/effr');
+
+// Sum accepted amounts by operation date (USD billions). Amount fields differ by endpoint, so take the first present.
+const byDate = (ops, fields, keep) => {
+  const m = {};
+  for (const o of ops) {
+    const d = o.operationDate; if (!d || (keep && !keep(o))) continue;
+    const f = fields.find(k => o[k] != null && isFinite(+o[k])); if (!f) continue;
+    m[d] = (m[d] || 0) + (+o[f]) / 1e9;
+  }
+  return Object.entries(m).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([d, v]) => [d, Math.round(v * 1000) / 1000]);
+};
 try {
-  const j = JSON.parse(await get('https://markets.newyorkfed.org/api/rates/secured/sofr/last/40.json'));
-  const rows = (j.refRates || [])
-    .filter(r => r.effectiveDate && r.percentRate != null && isFinite(+r.percentRate))
-    .map(r => [r.effectiveDate, +r.percentRate])
-    .sort((a, b) => (a[0] < b[0] ? -1 : 1));
-  if (!rows.length) throw new Error('no rows');
-  series.SOFR = rows;
-} catch (e) { errors.push(`SOFR: ${e.message}`); }
+  const j = JSON.parse(await get(`${NYF}/tsy/purchases/summary/last/100.json`));
+  const ops = j.treasury?.auctions || [];
+  if (!ops.length) throw new Error('no operations');
+  series.NYF_TSY_BUY = byDate(ops, ['totalParAmtAccepted', 'totalAmtAccepted', 'acceptedAmt'],
+    o => !/cancel/i.test(o.auctionStatus || ''));
+} catch (e) { errors.push(`NYF_TSY_BUY: ${e.message}`); }
+try {
+  const j = JSON.parse(await get(`${NYF}/rp/repo/all/results/last/120.json`));
+  const ops = j.repo?.operations || [];
+  if (!ops.length) throw new Error('no operations');
+  series.NYF_SRF = byDate(ops, ['totalAmtAccepted', 'acceptedAmt'], o => !/reverse/i.test(o.operationType || ''));
+} catch (e) { errors.push(`NYF_SRF: ${e.message}`); }
 
 const out = { fetchedAt: new Date().toISOString(), series, errors };
 fs.writeFileSync(arg('out') || 'macro-series.json', JSON.stringify(out) + '\n');
