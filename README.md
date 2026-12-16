@@ -40,7 +40,7 @@ node scripts/draft-posts.mjs --data data.json --out out --site https://btccycle.
 node scripts/rotate-posts.mjs --data data.json --macro macro.json --out out --site https://btccycle.github.io/
 ```
 
-One topic per weekday (America/New_York): Mon BTC vs gold · Tue funding stress (SOFR−IORB, RRP) · Wed liquidity calendar · Thu cycle position · Fri net liquidity (Fed assets + RRP − TGA) · Sat weekly long-form X Article (`out/article-YYYY-MM-DD.md`) · Sun rest. A move of more than ±5% in 24h adds an alert post. Each posting day also gets a long-form narrative "view" post (written for an X Premium account, no 280-character limit) tying the data to the thesis *BTC price = size of surplus liquidity*, with a 4–8 week liquidity outlook voted from TGA, SOFR−IORB, reserves, Fed assets and M2 (rules in the script header and in each drafts file).
+One topic per weekday (America/New_York): Mon BTC vs gold · Tue funding stress (SOFR−IORB, RRP) · Wed liquidity calendar · Thu cycle position · Fri net liquidity (Fed assets − TGA − RRP) · Sat weekly long-form X Article (`out/article-YYYY-MM-DD.md`) · Sun rest. A move of more than ±5% in 24h adds an alert post. Each posting day also gets a long-form "view" post (written for an X Premium account, no 280-character limit): a liquidity diagnosis tied to the thesis *BTC price = size of surplus liquidity*. It answers three questions — **who is creating money** (Fed assets and bill purchases, Treasury cash/TGA, bank loans and deposits, M2), **what money costs** (SOFR−IORB, EFFR−IORB, standing repo use, reserves, RRP) and **where it flows** (mortgage−10y spread, SLOOS lending standards, 10y yield) — then names a regime (broad expansion · private-credit-led · policy-led · contraction · funding squeeze · transition), gives a 4–8 week outlook with a confidence level, flags when BTC moves against the liquidity read, and lists the upside/downside triggers that would change the call. The same read is written to the drafts file and to `briefing.ko` in the JSON as a desk note for the account owner. Rules are in the script and in each drafts file.
 
 Liquidity series are fetched by GitHub Actions (`.github/workflows/macro-data.yml` → `scripts/fetch-macro.mjs`, twice a day) and published to the `macro-data` branch as `macro-series.json`. Build `macro.json` from it with:
 
@@ -49,7 +49,7 @@ git fetch origin macro-data && git show origin/macro-data:macro-series.json > ma
 node scripts/build-macro.mjs --series macro-series.json --extra extra.json --out macro.json
 ```
 
-`macro.json` (not committed) holds FRED / NY Fed series as published (`WALCL`, `WTREGEN`, `WRESBAL` in $M; `RRPONTSYD`, `M2SL` in $B; `SOFR`, `IORB` in %), PAX Gold prices and optional `events`. Outputs: `out/post-YYYY-MM-DD.md` / `.json` (with a data-check table) and `out/post-card-ko.png` / `post-card-en.png`.
+`macro.json` (not committed) holds FRED / NY Fed series as published (`WALCL`, `WTREGEN`, `WRESBAL` in $M; `RRPONTSYD`, `M2SL`, `TOTLL`, `DPSACBW027SBOG` in $B; `SOFR`, `EFFR`, `IORB`, `MORTGAGE30US`, `DGS10`, `DRTSCILM` in %; NY Fed desk operations `NYF_TSY_BUY` (Treasury purchases incl. reinvestments) and `NYF_SRF` (standing repo) in $B by date), PAX Gold prices and optional `events`. Outputs: `out/post-YYYY-MM-DD.md` / `.json` (with a data-check table) and `out/post-card-ko.png` / `post-card-en.png`.
 
 ## Method
 
