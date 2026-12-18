@@ -1,0 +1,27 @@
+name: liquidity-history
+# One-off: fetch ~3 years of net-liquidity series from FRED into this branch.
+on:
+  push:
+    branches: [liquidity-history]
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch FRED CSVs
+        run: |
+          mkdir -p data
+          B=https://fred.stlouisfed.org/graph/fredgraph.csv
+          W='fq=Weekly,%20Ending%20Wednesday&fam=avg'
+          curl -fsSL --retry 3 "$B?id=WALCL&cosd=2023-11-01" -o data/WALCL.csv
+          curl -fsSL --retry 3 "$B?id=WTREGEN&cosd=2023-11-01" -o data/WTREGEN.csv
+          curl -fsSL --retry 3 "$B?id=RRPONTSYD&cosd=2023-11-01&$W" -o data/RRPONTSYD_w.csv
+          curl -fsSL --retry 3 "$B?id=CBBTCUSD&cosd=2023-11-01&$W" -o data/CBBTCUSD_w.csv || echo "btc failed"
+          wc -l data/*.csv
+      - name: Commit
+        run: |
+          git add data
+          git -c user.name="btccycle" -c user.email="btccycle@users.noreply.github.com" commit -m "FRED history $(date -u +%F)"
+          git push origin HEAD:liquidity-history
