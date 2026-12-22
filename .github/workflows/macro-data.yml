@@ -28,8 +28,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - name: Get previous data (fallback for series that fail this run)
+        run: |
+          git fetch --depth 1 origin macro-data \
+            && git show FETCH_HEAD:macro-series.json > "$RUNNER_TEMP/prev.json" \
+            || echo '{}' > "$RUNNER_TEMP/prev.json"
       - name: Fetch series
-        run: node scripts/fetch-macro.mjs --out "$RUNNER_TEMP/macro-series.json"
+        run: node scripts/fetch-macro.mjs --prev "$RUNNER_TEMP/prev.json" --out "$RUNNER_TEMP/macro-series.json"
       - name: Publish to macro-data branch
         run: |
           cd "$RUNNER_TEMP"
