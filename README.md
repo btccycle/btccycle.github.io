@@ -49,6 +49,8 @@ git fetch origin macro-data && git show origin/macro-data:macro-series.json > ma
 node scripts/build-macro.mjs --series macro-series.json --extra extra.json --out macro.json
 ```
 
+To see how the briefing has changed, `node scripts/briefing-diff.mjs --series macro-series.json --out out` re-runs the same read on the series cut off at earlier dates and compares today with yesterday, 1 week and 4 weeks ago (regime path, 8-day score trend, an indicator table, signals that flipped, and how close each signal is to its flip threshold). It writes `out/briefing-diff-YYYY-MM-DD.json`; the `ko` field is a ready-to-paste block for the owner's briefing.
+
 `macro.json` (not committed) holds FRED / NY Fed series as published (`WALCL`, `WTREGEN`, `WRESBAL` in $M; `RRPONTSYD`, `M2SL`, `TOTLL`, `DPSACBW027SBOG` in $B; `SOFR`, `EFFR`, `IORB`, `MORTGAGE30US`, `DGS10`, `DRTSCILM` in %; NY Fed desk operations `NYF_TSY_BUY` (Treasury purchases incl. reinvestments) and `NYF_SRF` (standing repo) in $B by date), PAX Gold prices and optional `events`. Outputs: `out/post-YYYY-MM-DD.md` / `.json` (with a data-check table) and `out/post-card-ko.png` / `post-card-en.png`.
 
 ## Method
